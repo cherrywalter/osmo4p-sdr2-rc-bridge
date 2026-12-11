@@ -40,7 +40,7 @@ void axisFromJson(JsonObjectConst o, AxisSettings& a) {
 }
 }  // namespace
 
-// Walter's layout since 2.3.0: CH3 jumps between 1x and 3x instead of a zoom speed,
+// The user's layout since 2.3.0: CH3 jumps between 1x and 3x instead of a zoom speed,
 // CH8 tracks, CH7 keeps the gimbal modes.
 static void zoomAndTrackSwitches(Settings& s) {
   s.zoom.ch = 0;
@@ -221,7 +221,7 @@ void settingsLoad() {
     settingsDefaults(gSettings);
     return;
   }
-  // Saved before 2.2.0: Walter asked for 250 % on both sticks.
+  // Saved before 2.2.0: the user asked for 250 % on both sticks.
   if (json.indexOf("\"hz\"") < 0) gSettings.pan.sensitivity = gSettings.tilt.sensitivity = 2.5f;
   // Saved before 2.1.0 (no zoom yet): add the new switch defaults if none were set.
   if (json.indexOf("\"zoom\"") < 0) {

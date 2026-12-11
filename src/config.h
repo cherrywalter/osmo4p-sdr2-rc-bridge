@@ -20,7 +20,7 @@
 #ifndef LED_PINS
 #define LED_PINS 21, 48
 #endif
-// Walters diymore S3 Mini: die LED nimmt Rot vor Gruen an (angesehen mit 2.12.0).
+// diymore S3 Mini des Users: die LED nimmt Rot vor Gruen an (angesehen mit 2.12.0).
 #ifndef LED_RED_FIRST
 #define LED_RED_FIRST 1
 #endif

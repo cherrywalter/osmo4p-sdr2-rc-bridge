@@ -17,7 +17,7 @@ class Gimbal {
   void setSmooth(float seconds) { smooth_ = seconds; }
   void setEndPoints(const EndPoints& e) { ends_ = e; }
   // Fast mode only with known position and end points. Pushed past its left end, the gimbal
-  // turned all the way round to the other one (Walter, 2.12.1).
+  // turned all the way round to the other one (user, 2.12.1).
   bool fastSafe() const { return pose_.known() && ends_.pan() && ends_.tilt(); }
   const Pose& pose() const { return pose_; }
   // True once after the end points were measured.

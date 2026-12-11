@@ -1,6 +1,6 @@
 #pragma once
-// Factory settings: Walter's S3 no. 1, read over USB on 2026-12-11.
-// Same format as the stored settings. "lim" are the end points of Walter's gimbal. The Wi-Fi
+// Factory settings: the user's S3 no. 1, read over USB on 2026-12-11.
+// Same format as the stored settings. "lim" are the end points of the user's gimbal. The Wi-Fi
 // password is left out, see Settings::apPass.
 static const char kDefaultSettings[] = R"json({
 "ver":4,

@@ -127,7 +127,7 @@ void Controls::runAction(Gimbal& link, Action a) {
       modeSentMs_ = millis();
       break;
     // The camera accepts this, but it does not change how fast the stick moves the
-    // gimbal (Walter, 2.3.0). The stick is scaled in update().
+    // gimbal (user, 2.3.0). The stick is scaled in update().
     case Action::kSpeedFast:
       speedMode_ = 2;
       link.send(duml::setGimbalSpeed(0));
@@ -212,7 +212,7 @@ void Controls::updateTracking(Gimbal& link, bool healthy) {
   link.send(duml::cameraTrackGet());
 }
 
-// The camera pans slower when zoomed in (Walter, 2.6.0). Push the stick further there.
+// The camera pans slower when zoomed in (user, 2.6.0). Push the stick further there.
 void Controls::updateBoost(float dt) {
   float zoom = usblink::zoom();  // reported seconds late, so our own command counts first
   if (zoomSent_ > 0 && (zoom == 0 || millis() - zoomSentMs_ < 8000)) zoom = zoomSent_;

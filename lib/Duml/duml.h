@@ -94,7 +94,7 @@ Frame cameraTrackStart(uint16_t id, float x, float y, float width, float height)
 Frame cameraTrackStop();
 Frame cameraTrackGet();               // reply 00 01 00 00 = tracking, 00 00 00 00 = idle
 // Timed move relative to the current angle, tenths of a degree and of a second.
-// Pan works on Walter's Pocket 4 Pro (2.6.0). Negative pitch tilts up (2.9.0 log, sign of the report from the reference).
+// Pan works on the user's Pocket 4 Pro (2.6.0). Negative pitch tilts up (2.9.0 log, sign of the report from the reference).
 Frame gimbalMoveBy(int16_t yawTenths, int16_t pitchTenths, uint8_t timeTenths);
 Frame gimbalParamsGet();              // GET tilt-lock + speed; camera always replies
 
