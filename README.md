@@ -8,17 +8,19 @@ receiver and presents itself to the SDR 2 as an Android phone. The commands trav
 same DJI link as the picture. There is no Wi-Fi or Bluetooth connection to the camera.
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph camera["At the camera"]
+    direction TB
     P["Osmo Pocket 4 Pro"] ---|USB-C| TX["SDR 2 transmitter (TX)"]
   end
   subgraph operator["At the operator"]
+    direction TB
     RX["SDR 2 receiver (RX)"] -->|HDMI| M["Monitor"]
     RX ---|"USB-C, lower port"| B["RC Bridge (ESP32-S3)"]
     B ---|"SBUS, 5 V, GND"| R["RC receiver"]
+    R -.-|RC link| T["RC transmitter"]
   end
   TX -.-|DJI link| RX
-  T["RC transmitter"] -.-|RC link| R
 ```
 
 Not a DJI product. Use at your own risk.
