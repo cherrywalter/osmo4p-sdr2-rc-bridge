@@ -1,0 +1,19 @@
+.pio/
+.venv/
+__pycache__/
+.DS_Store
+captures/
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+.vscode/ipch
+src/web_ui.h
+
+# not part of the published repository
+kirschaero_CI/
+gehaeuse/*
+!gehaeuse/Unterteil_V2.stl
+!gehaeuse/Deckel_V2.stl
+!gehaeuse/Passprobe_Halterung.stl
+*.zip
+CLAUDE.md
+docs/stand.md

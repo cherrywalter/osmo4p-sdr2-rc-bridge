@@ -1,0 +1,32 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "1 Einrichten: Python-Werkzeuge installieren",
+      "type": "shell",
+      "command": "python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt",
+      "problemMatcher": []
+    },
+    {
+      "label": "2 Selbsttest: Mac spielt den SDR-Empfänger",
+      "type": "shell",
+      "command": ".venv/bin/python tools/aoa_host_test.py",
+      "problemMatcher": []
+    },
+    {
+      "label": "3 USB-Geräte aufzeichnen (10 min)",
+      "type": "shell",
+      "command": ".venv/bin/python tools/usb_watch.py ${input:label} 600",
+      "problemMatcher": []
+    },
+    {
+      "label": "4 DUML-Test am Mac",
+      "type": "shell",
+      "command": "c++ -std=c++17 -Ilib/Duml tools/duml_host_test.cpp lib/Duml/duml.cpp -o /tmp/duml_t && /tmp/duml_t",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    { "id": "label", "type": "pickString", "description": "Welches Gerät?", "options": ["rx", "tx", "pocket", "kette"] }
+  ]
+}

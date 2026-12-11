@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Osmo4P-SDR2 RC Bridge</title>
+<style>
+:root {
+  --ink: #111111;
+  --paper: #ffffff;
+  --panel: #f1f1f1;
+  --line: #c4c4c4;
+  --muted: #595959;
+  --red: #d4001a;
+  --red-dark: #8e0012;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: 15px/1.45 Verdana, Geneva, "DejaVu Sans", sans-serif;
+  padding-bottom: calc(92px + env(safe-area-inset-bottom));
+}
+a { color: var(--ink); text-underline-offset: 3px; }
+a:hover { color: var(--red); }
+header {
+  max-width: 920px; margin: 0 auto; padding: 16px 20px 10px; padding-top: calc(16px + env(safe-area-inset-top));
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+header .logo { display: block; height: 13px; width: auto; margin-bottom: 9px; }
+header h1 { font-size: 20px; line-height: 1.25; margin: 0; }
+@media (max-width: 480px) { header h1 { font-size: 16px; } }
+header .sub { color: var(--muted); font-size: 12px; }
+.pill { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; white-space: nowrap; }
+.dot { width: 12px; height: 12px; border-radius: 50%; flex: none; border: 2px solid var(--ink); }
+.dot.ok { background: var(--ink); }
+.dot.warn, .dot.bad { background: var(--red); border-color: var(--red); }
+main { max-width: 920px; margin: 0 auto; padding: 0 14px 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+
+/* display */
+.lcd { border: 5px solid var(--ink); border-radius: 8px; padding: 12px 14px; font: 700 14px/1.65 "Courier New", Courier, monospace; }
+.lcd .big { display: flex; justify-content: space-between; font-size: 28px; line-height: 1.2; margin-bottom: 6px; }
+.lcd .msg { background: var(--red); color: #fff; padding: 2px 8px; margin: 0 0 8px; }
+.lcd .msg:empty { display: none; }
+.lcd .line { display: grid; grid-template-columns: 112px minmax(0, 1fr) 48px; gap: 10px; align-items: center; }
+.lcd .line u { text-align: right; text-decoration: none; }
+.lcd .foot { display: flex; justify-content: space-between; margin-top: 8px; }
+.lcd .foot .on { background: var(--red); color: #fff; padding: 0 8px; }
+.lcd .track { height: 11px; }
+
+.track { position: relative; height: 10px; background: #fff; border: 2px solid var(--ink); overflow: hidden; }
+.track .fill { position: absolute; top: 0; bottom: 0; background: var(--red); }
+.track .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--line); }
+
+section.card { background: var(--panel); border-radius: 8px; padding: 12px 14px; }
+.card > h2 { margin: 0 0 4px; font-size: 16px; }
+.card > p.hint { margin: 0 0 10px; color: var(--muted); font-size: 12px; max-width: 80ch; }
+.grid2 { display: grid; gap: 12px 24px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 720px) { .grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* channel monitor */
+.channels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 18px; }
+@media (min-width: 620px) { .channels { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.chan { display: grid; grid-template-columns: 38px minmax(0, 1fr) 34px; gap: 8px; align-items: center; font-size: 12px; line-height: 20px; }
+.chan .lbl { color: var(--muted); }
+.chan .lbl.used { color: var(--ink); font-weight: 700; }
+.chan .lbl.conflict { color: var(--red); }
+.chan .val { text-align: right; font-variant-numeric: tabular-nums; }
+.warn-text { color: var(--red); font-weight: 700; font-size: 13px; margin: 8px 0 0; }
+.warn-text:empty { display: none; }
+
+/* controls */
+.sub-card { border-top: 2px solid var(--ink); padding-top: 8px; min-width: 0; }
+.sub-card h3 { margin: 0; font-size: 14px; line-height: 1.2; white-space: normal; }
+.head { display: grid; grid-template-columns: minmax(0, 1fr) 88px auto auto; gap: 8px; align-items: center; margin-bottom: 7px; }
+.head select { padding-left: 10px; padding-right: 24px; }
+.tune { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 14px; align-items: center; }
+.tune .row { margin: 0; }
+.view { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 12px; align-items: center; }
+@media (min-width: 460px) {
+  .tune { grid-template-columns: minmax(0, 1fr) 124px; }
+  .view { grid-template-columns: minmax(0, 1fr); }
+}
+.row { display: flex; align-items: center; gap: 8px; margin: 4px 0; flex-wrap: wrap; }
+.row > label.name { flex: 0 0 78px; font-size: 12px; }
+.row .grow { flex: 1; min-width: 0; }
+.row > select { flex: 1; min-width: 0; }
+.row.nowrap { flex-wrap: nowrap; }
+select, input[type=text], input[type=password] {
+  appearance: none; -webkit-appearance: none; border-radius: 6px;
+  background: #fff; color: var(--ink); border: 1px solid var(--line);
+  padding: 6px 12px; font: inherit; font-size: 14px; min-height: 36px;
+}
+select { padding-right: 30px; background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%); background-position: calc(100% - 15px) 15px, calc(100% - 10px) 15px; background-size: 5px 5px; background-repeat: no-repeat; }
+input[type=text], input[type=password] { width: 100%; }
+select:focus-visible, input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+button {
+  font: inherit; font-size: 14px; cursor: pointer; min-height: 36px; padding: 6px 14px;
+  border: 0; border-radius: 6px; background: #fff; color: var(--ink); box-shadow: 0 3px 0 #b5b5b5;
+}
+button:active, .seg button.on { transform: translateY(3px); box-shadow: none; }
+button.primary { background: var(--red); color: #fff; font-weight: 700; box-shadow: 0 3px 0 var(--red-dark); }
+button.danger { color: var(--red); }
+button.small { padding: 6px 10px; font-size: 13px; }
+button:disabled { opacity: .45; cursor: default; }
+.range { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 6px; align-items: center; }
+.range output { text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
+input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; height: 30px; margin: 0; background: transparent; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--line); }
+input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; background: var(--line); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 26px; margin-top: -9px; border-radius: 3px; background: var(--ink); border: 0; }
+input[type=range]::-moz-range-thumb { width: 18px; height: 26px; border-radius: 3px; background: var(--ink); border: 0; }
+.switch { position: relative; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13px; }
+.switch input { position: absolute; opacity: 0; }
+.switch .knob { width: 46px; height: 26px; border-radius: 5px; background: var(--line); position: relative; flex: none; }
+.switch .knob::after { content: ""; position: absolute; top: 3px; left: 3px; width: 19px; height: 20px; border-radius: 3px; background: #fff; transition: transform .12s; }
+.switch input:checked + .knob { background: var(--red); }
+.switch input:checked + .knob::after { transform: translateX(21px); }
+.switch input:focus-visible + .knob { outline: 3px solid var(--ink); outline-offset: 2px; }
+.curve { width: 100%; height: auto; display: block; background: #fff; border: 2px solid var(--ink); }
+.curve .axis { stroke: var(--line); }
+.curve .line { stroke: var(--ink); fill: none; stroke-width: 2.5; }
+.curve .live { fill: var(--red); }
+.out { display: flex; align-items: center; gap: 4px; }
+.out .track { flex: 1; }
+.out span { width: 44px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+.seg button { padding: 4px 2px; min-height: 32px; font-size: 13px; }
+.seg button.on { background: var(--red); color: #fff; }
+.pos { display: grid; grid-template-columns: 12px 66px minmax(0, 1fr); gap: 8px; align-items: center; margin: 5px 0; }
+.pos .ind { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink); }
+.pos .ind.on { background: var(--red); border-color: var(--red); }
+.pos .pl { font-size: 12px; }
+.pos select { width: 100%; }
+[hidden] { display: none !important; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 13px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+.small-text { font-size: 12px; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.progress { height: 12px; background: #fff; overflow: hidden; border: 2px solid var(--ink); }
+.progress > div { height: 100%; width: 0; background: var(--red); transition: width .2s; }
+
+/* bottom bar */
+.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--ink); color: #fff; }
+.bar .in { max-width: 920px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 13px 20px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.bar .state { flex: 1; font-size: 13px; min-width: 0; }
+.bar .state.dirty { font-weight: 700; }
+.bar button:focus-visible { outline-color: #fff; }
+
+/* dialogs */
+.modal { position: fixed; inset: 0; z-index: 10; display: none; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.55); padding: 14px; }
+.modal.open { display: flex; }
+@media (min-width: 560px) { .modal { align-items: center; } }
+.sheet { width: 100%; max-width: 460px; max-height: 100%; overflow: auto; background: var(--panel); border: 5px solid var(--ink); border-radius: 8px; padding: 18px; }
+.sheet h3 { margin: 0 0 6px; font-size: 17px; }
+.sheet p { margin: 0 0 14px; }
+.big-text { font: 700 24px/1.3 "Courier New", Courier, monospace; text-align: center; margin: 10px 0 18px; }
+.toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 11; background: var(--ink); color: #fff; padding: 11px 16px; border-radius: 6px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; width: max-content; max-width: calc(100% - 28px); }
+.toast.show { opacity: 1; }
+.offline { display: none; background: var(--red); color: #fff; text-align: center; font-size: 13px; padding: 8px; }
+.offline.show { display: block; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="6.54 -75.0 707.87 76.07" role="img" aria-label="kirsch aero"><title>kirsch aero</title><path fill="#E01E37" d="M6.54 0V-75H15.92V-31.69L53.27 -56.25H67.48L27.78 -29.83L69.04 0H55.08L15.92 -28.86V0Z M79.29 0V-53.12H88.67V0ZM79.29 -65.62V-75H88.67V-65.62Z M106.14 0V-56.25H115.52V-48.49Q117.08 -50.98 118.67 -52.64Q120.26 -54.3 122.82 -55.27Q125.38 -56.25 129.78 -56.67Q134.17 -57.08 141.35 -57.08V-49.22Q131.68 -49.22 126.38 -48.54Q121.09 -47.85 118.79 -46.22Q116.5 -44.58 116.01 -41.7Q115.52 -38.82 115.52 -34.38V0Z M189.1 1.07Q178.85 1.07 172.62 0.39Q166.39 -0.29 163.2 -2.15Q160 -4 158.9 -7.42Q157.8 -10.84 157.8 -16.31H166.79Q166.79 -13.23 167.22 -11.35Q167.66 -9.47 169.71 -8.47Q171.77 -7.47 176.38 -7.1Q180.99 -6.74 189.34 -6.74Q198.18 -6.74 203.09 -7.1Q208 -7.47 210.14 -8.47Q212.29 -9.47 212.76 -11.38Q213.22 -13.28 213.22 -16.41Q213.22 -20.21 212.54 -22.12Q211.85 -24.02 209.31 -24.68Q206.78 -25.34 201.21 -25.39L178.85 -25.63Q170.2 -25.73 165.66 -27.1Q161.12 -28.47 159.46 -31.91Q157.8 -35.35 157.8 -41.7Q157.8 -47.61 159.63 -50.83Q161.46 -54.05 165.37 -55.42Q169.28 -56.79 175.53 -57.06Q181.78 -57.32 190.61 -57.32Q201.01 -57.32 207.14 -56.69Q213.27 -56.05 216.32 -54.3Q219.37 -52.54 220.33 -49.19Q221.28 -45.85 221.28 -40.48H212.29Q212.29 -43.65 211.85 -45.48Q211.41 -47.31 209.49 -48.17Q207.56 -49.02 203.24 -49.27Q198.91 -49.51 191.1 -49.51Q182.21 -49.51 177.28 -49.32Q172.35 -49.12 170.15 -48.39Q167.96 -47.66 167.47 -46.07Q166.98 -44.48 166.98 -41.7Q166.98 -38.87 167.3 -37.23Q167.62 -35.6 168.98 -34.77Q170.35 -33.94 173.45 -33.67Q176.55 -33.4 182.12 -33.35L201.4 -33.15Q210.1 -33.06 214.61 -31.71Q219.13 -30.37 220.76 -26.78Q222.4 -23.19 222.4 -16.41Q222.4 -10.3 220.62 -6.79Q218.84 -3.27 214.93 -1.59Q211.02 0.1 204.65 0.59Q198.28 1.07 189.1 1.07Z M271.76 1.07Q262.34 1.07 255.75 0.12Q249.15 -0.83 245.1 -3.78Q241.05 -6.74 239.19 -12.65Q237.34 -18.55 237.34 -28.42Q237.34 -37.99 239.19 -43.75Q241.05 -49.51 245.1 -52.44Q249.15 -55.37 255.75 -56.35Q262.34 -57.32 271.76 -57.32Q283.04 -57.32 290.34 -56.03Q297.64 -54.74 301.16 -50.73Q304.67 -46.73 304.67 -38.53H295.69Q295.69 -43.26 293.73 -45.61Q291.78 -47.95 286.61 -48.73Q281.43 -49.51 271.76 -49.51Q263.07 -49.51 257.99 -48.78Q252.91 -48.05 250.52 -45.92Q248.13 -43.8 247.42 -39.6Q246.71 -35.4 246.71 -28.42Q246.71 -21.19 247.42 -16.85Q248.13 -12.5 250.52 -10.33Q252.91 -8.15 257.99 -7.45Q263.07 -6.74 271.76 -6.74Q279.13 -6.74 283.82 -7.15Q288.51 -7.57 291.1 -8.81Q293.69 -10.06 294.69 -12.43Q295.69 -14.79 295.69 -18.75H304.67Q304.67 -12.21 302.72 -8.25Q300.77 -4.3 296.76 -2.29Q292.76 -0.29 286.53 0.39Q280.31 1.07 271.76 1.07Z M319.8 0V-75H329.18V-48.78Q331.28 -51.61 334.38 -53.52Q337.48 -55.42 342.68 -56.37Q347.88 -57.32 356.33 -57.32Q367.36 -57.32 373.74 -55.18Q380.11 -53.03 382.79 -47.51Q385.48 -41.99 385.48 -31.88V0H376.05V-31.88Q376.05 -37.65 375.08 -41.16Q374.1 -44.68 371.73 -46.48Q369.37 -48.29 365.21 -48.9Q361.06 -49.51 354.67 -49.51Q344.9 -49.51 339.34 -47.9Q333.77 -46.29 331.47 -42.85Q329.18 -39.4 329.18 -33.89V0Z"/><path fill="#0A0A0A" d="M463.99 1.07Q453.88 1.07 447.31 0.02Q440.74 -1.03 437.55 -4.59Q434.35 -8.15 434.35 -15.67Q434.35 -23.34 437.35 -26.93Q440.35 -30.52 446.87 -31.59Q453.39 -32.67 463.99 -32.67Q472.58 -32.67 478.39 -32.28Q484.2 -31.88 488.79 -30.91Q488.69 -37.4 487.91 -41.14Q487.13 -44.87 484.98 -46.68Q482.83 -48.49 478.71 -49Q474.58 -49.51 467.75 -49.51Q459.93 -49.51 455.51 -49.17Q451.1 -48.83 449.09 -47.95Q447.09 -47.07 446.58 -45.41Q446.07 -43.75 446.07 -41.11H436.69Q436.69 -46.39 438.13 -49.61Q439.57 -52.83 443.04 -54.49Q446.51 -56.15 452.54 -56.74Q458.57 -57.32 467.75 -57.32Q477.61 -57.32 483.64 -56.05Q489.67 -54.79 492.82 -51.49Q495.97 -48.19 497.07 -42.29Q498.17 -36.38 498.17 -27.05V0H488.79V-3.86Q487.13 -2.1 484.2 -1.03Q481.27 0.05 476.41 0.56Q471.55 1.07 463.99 1.07ZM463.99 -6.54Q472.34 -6.54 477.32 -6.74Q482.3 -6.93 484.76 -7.81Q487.23 -8.69 488.01 -10.64Q488.79 -12.6 488.79 -16.11V-24.76L463.99 -25.05Q457.39 -25.15 453.37 -24.88Q449.34 -24.61 447.24 -23.71Q445.14 -22.8 444.43 -20.87Q443.72 -18.95 443.72 -15.67Q443.72 -12.5 444.43 -10.64Q445.14 -8.79 447.24 -7.91Q449.34 -7.03 453.37 -6.79Q457.39 -6.54 463.99 -6.54Z M578.88 -16.7Q578.88 -10.4 577 -6.79Q575.12 -3.17 571.26 -1.51Q567.4 0.15 561.42 0.61Q555.44 1.07 547.19 1.07Q537.76 1.07 531.19 0.12Q524.63 -0.83 520.6 -3.78Q516.57 -6.74 514.74 -12.65Q512.91 -18.55 512.91 -28.42Q512.91 -37.99 514.69 -43.75Q516.47 -49.51 520.48 -52.44Q524.48 -55.37 531 -56.35Q537.52 -57.32 546.94 -57.32Q557.73 -57.32 564.81 -55.81Q571.89 -54.3 575.38 -50.05Q578.88 -45.8 578.88 -37.6V-25.54H522.33Q522.38 -19.29 523.21 -15.53Q524.04 -11.77 526.53 -9.86Q529.02 -7.96 533.98 -7.35Q538.93 -6.74 547.19 -6.74Q554.61 -6.74 559.17 -7.03Q563.74 -7.32 566.11 -8.33Q568.47 -9.33 569.3 -11.33Q570.13 -13.33 570.13 -16.7ZM546.94 -49.51Q538.98 -49.51 534.12 -48.93Q529.27 -48.34 526.73 -46.66Q524.19 -44.97 523.28 -41.65Q522.38 -38.33 522.33 -32.91H569.89V-37.6Q569.89 -41.11 569.08 -43.43Q568.28 -45.75 565.94 -47.09Q563.59 -48.44 559.03 -48.97Q554.46 -49.51 546.94 -49.51Z M595.96 0V-56.25H605.34V-48.49Q606.9 -50.98 608.49 -52.64Q610.07 -54.3 612.64 -55.27Q615.2 -56.25 619.59 -56.67Q623.99 -57.08 631.17 -57.08V-49.22Q621.5 -49.22 616.2 -48.54Q610.9 -47.85 608.61 -46.22Q606.31 -44.58 605.82 -41.7Q605.34 -38.82 605.34 -34.38V0Z M679.99 1.07Q670.57 1.07 663.97 0.12Q657.38 -0.83 653.33 -3.78Q649.28 -6.74 647.42 -12.65Q645.57 -18.55 645.57 -28.42Q645.57 -37.99 647.42 -43.75Q649.28 -49.51 653.33 -52.44Q657.38 -55.37 663.97 -56.35Q670.57 -57.32 679.99 -57.32Q689.46 -57.32 696.03 -56.35Q702.6 -55.37 706.65 -52.44Q710.7 -49.51 712.56 -43.75Q714.41 -37.99 714.41 -28.42Q714.41 -18.55 712.56 -12.65Q710.7 -6.74 706.65 -3.78Q702.6 -0.83 696.03 0.12Q689.46 1.07 679.99 1.07ZM705.04 -28.42Q705.04 -35.4 704.33 -39.6Q703.62 -43.8 701.23 -45.92Q698.84 -48.05 693.78 -48.78Q688.73 -49.51 679.99 -49.51Q671.3 -49.51 666.22 -48.78Q661.14 -48.05 658.75 -45.92Q656.36 -43.8 655.65 -39.6Q654.94 -35.4 654.94 -28.42Q654.94 -21.19 655.65 -16.85Q656.36 -12.5 658.75 -10.33Q661.14 -8.15 666.22 -7.45Q671.3 -6.74 679.99 -6.74Q688.73 -6.74 693.78 -7.45Q698.84 -8.15 701.23 -10.33Q703.62 -12.5 704.33 -16.85Q705.04 -21.19 705.04 -28.42Z"/></svg>
+    <h1>Osmo4P-SDR2 RC Bridge</h1>
+    <div class="sub" id="fw">Setup</div>
+  </div>
+  <div class="pill" id="sbusPill"><span class="dot" id="sbusDot"></span><span id="sbusText">SBUS …</span></div>
+</header>
+<div class="offline" id="offline">No connection to the controller. Are you on the setup Wi-Fi?</div>
+
+<main>
+  <section class="lcd" aria-label="Live status">
+    <div class="msg" id="lcdMsg"></div>
+    <div class="big"><span id="lcdMode">----</span><span id="lcdZoom"></span></div>
+    <div id="lcdLines"></div>
+    <div class="foot"><span id="lcdRec"></span><span id="lcdGimbal"></span><span id="lcdTrack"></span></div>
+  </section>
+
+  <section class="card">
+    <h2>Channels</h2>
+    <p class="hint">Live values in µs. Bold channels are in use.</p>
+    <div class="channels" id="channels"></div>
+    <p class="warn-text" id="conflict" role="status"></p>
+    <div class="actions" style="margin-top:10px"><button id="calBtn">Calibrate channels</button><button id="calReset">Reset calibration</button></div>
+  </section>
+
+  <section class="card">
+    <h2>Sticks</h2>
+    <p class="hint">Auto finds the channel: tap it, then move the stick. The red dot shows your stick live on the curve.</p>
+    <div class="grid2" id="axes"></div>
+    <div class="grid2" style="margin-top:10px;border-top:2px solid var(--ink);padding-top:6px">
+    <div class="row">
+      <label class="name" for="ramp">Smoothing</label>
+      <div class="range grow"><input type="range" id="ramp" min="0" max="0.6" step="0.01"><output id="rampOut"></output></div>
+    </div>
+    <div class="row"><label class="name" for="hz">Send rate</label><select id="hz"><option value="25">25 per second</option><option value="50">50 per second</option><option value="100">100 per second</option></select></div>
+    </div>
+    <p class="muted small-text" style="margin:4px 0 0">A higher send rate means less delay. If the gimbal stutters, choose a lower one.</p>
+  </section>
+
+  <section class="card">
+    <h2>Speed modes</h2>
+    <p class="hint">Top speed of pan and tilt in each mode, selected with a switch below. The camera pans slower at 3×. The boost makes up for that, but never goes beyond full speed.</p>
+    <div class="grid2" id="speeds" style="row-gap:0"></div>
+    <div class="row"><label class="switch"><input type="checkbox" id="fast"><span class="knob"></span><span>Fast Sport</span></label></div>
+    <p class="hint">Sport moves the gimbal faster than the normal stick command allows. The Sport slider then sets the top speed in degrees per second, up to 360, and the boost is not used. Raise it in steps and lengthen Soft start/stop if it feels too abrupt. Turn it off if Sport feels jerky.</p>
+    <div class="grid2" id="fastRow"></div>
+    <div id="angRow"><div class="row"><label class="switch"><input type="checkbox" id="ang"><span class="knob"></span><span>Angle control in Cine and Normal</span></label></div>
+    <p class="hint">Keeps the position known, so switching to Sport gives full speed without a pause. The controller then slows down before the end points in these modes too. After power-on, a mode change or tracking you still need to recenter or wait 7 seconds. Turn it off if slow pans look jerky.</p></div>
+    <p class="hint" style="margin-top:10px">End points: Fast Sport needs them to slow down before the gimbal hits its stop. Until then, and while the position is unknown (after power-on, a mode change, tracking, or Cine and Normal without angle control), Sport runs at normal stick speed. Recenter or release the sticks for 7 seconds to get full speed back. Keep the gimbal free, the camera upright and the sticks released. It centers, then moves slowly to all four ends. Takes about a minute.</p>
+    <div class="actions" style="margin-top:6px"><button id="endsBtn">Measure end points</button><span class="muted small-text" id="endsText" role="status"></span></div>
+  </section>
+
+  <section class="card">
+    <h2>Switches and buttons</h2>
+    <p class="hint">The red dot shows the current position. Toggle is for push buttons: each press alternates between two actions.</p>
+    <div class="grid2" id="switches"></div>
+    <div class="actions" style="margin-top:10px"><button id="addSw">+ Add switch</button></div>
+  </section>
+
+  <section class="card">
+    <h2>Setup Wi-Fi</h2>
+    <p class="hint">Name and password of this setup Wi-Fi. Empty password = open network.</p>
+    <div class="row"><label class="name" for="apSsid">Name</label><div class="grow"><input type="text" id="apSsid" maxlength="32" autocomplete="off"></div></div>
+    <div class="row"><label class="name" for="apPass">Password</label><div class="grow"><input type="password" id="apPass" maxlength="63" autocomplete="new-password" placeholder="at least 8 characters"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>Connection</h2>
+    <p class="hint">The controls keep working while this page is open. Changes take effect as soon as you save.</p>
+    <dl class="kv" id="linkInfo"></dl>
+    <p class="hint" style="margin-top:14px">LED on the board: red = power but no SBUS signal, green blinking = SBUS ok, waiting for the gimbal, green = ready. A short blue flash every 2 seconds = this Wi-Fi is on. Optional second LED for Wi-Fi: GPIO 12.</p>
+    <div class="row"><label class="switch"><input type="checkbox" id="led"><span class="knob"></span><span>Swap red and green</span></label></div>
+    <p style="margin:14px 0 0"><a href="/diag">Diagnostics and test movements</a></p>
+  </section>
+
+  <section class="card">
+    <h2>Backup &amp; system</h2>
+    <p class="hint">Save the settings as a file or transfer them to another controller.</p>
+    <div class="actions">
+      <button id="export">Export</button>
+      <button id="importBtn">Import</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+      <button class="danger" id="defaults">Factory defaults</button>
+    </div>
+    <h3 style="font-size:15px;margin:20px 0 6px">Update firmware</h3>
+    <p class="muted small-text" style="margin:0 0 10px">Choose a <code>firmware.bin</code>. The controller restarts afterwards.</p>
+    <div class="actions">
+      <button id="fwBtn">Choose file …</button>
+      <input type="file" id="fwFile" accept=".bin" hidden>
+    </div>
+    <div class="progress" id="fwProg" style="margin-top:10px;display:none"><div></div></div>
+  </section>
+</main>
+
+<div class="bar"><div class="in">
+  <div class="state" id="dirtyState">All changes saved</div>
+  <button id="save" class="primary">Save</button>
+  <button id="exit">Wi-Fi off</button>
+</div></div>
+
+<div class="modal" id="learnModal" role="dialog" aria-modal="true" aria-labelledby="learnTitle">
+  <div class="sheet">
+    <h3 id="learnTitle">Assign</h3>
+    <p id="learnText">Move the stick or switch now.</p>
+    <div class="big-text" id="learnBig">Waiting for movement …</div>
+    <div class="actions" style="justify-content:flex-end"><button id="learnCancel">Cancel</button></div>
+  </div>
+</div>
+
+<div class="modal" id="calModal" role="dialog" aria-modal="true" aria-labelledby="calTitle">
+  <div class="sheet">
+    <h3 id="calTitle">Calibrate channels</h3>
+    <p id="calText"></p>
+    <dl class="kv" id="calVals"></dl>
+    <div class="actions" style="justify-content:flex-end;margin-top:16px">
+      <button id="calCancel">Cancel</button>
+      <button class="primary" id="calNext">Next</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const ACTIONS = [
+  ["", [[0, "Nothing"]]],
+  ["Gimbal mode", [[1, "Follow"], [2, "Tilt-Lock"], [3, "FPV"]]],
+  ["Speed", [[7, "Cine"], [6, "Normal"], [5, "Sport"]]],
+  ["Action", [[8, "Recenter"], [9, "Flip 180°"]]],
+  ["Zoom", [[10, "Zoom 1×"], [11, "Zoom 3×"]]],
+  ["Tracking", [[12, "Tracking on (center of frame)"], [13, "Tracking off"]]],
+  ["Recording", [[14, "Start recording"], [15, "Stop recording"]]],
+];
+const AXES = [["pan", "Pan", "left / right"], ["tilt", "Tilt", "up / down"], ["zoom", "Zoom", "in / out, deflection = speed"]];
+const KINDS = [["Mode", 1, 4], ["Speed", 5, 7], ["Recenter", 8, 8], ["Flip", 9, 9], ["Zoom", 10, 11], ["Tracking", 12, 13], ["Recording", 14, 15]];
+const swName = (w, i) => KINDS.filter(([, lo, hi]) => w.act.some((v) => v >= lo && v <= hi)).map(([n]) => n).join(" + ") || "Switch " + (i + 1);
+const SPEEDS = ["Cine", "Normal", "Sport"];
+const CAL = [172, 992, 1811];
+const MAX_SW = 6;
+const $ = (id) => document.getElementById(id);
+let cfg = null, savedJson = "", live = { ch: new Array(16).fill(992) };
+let learn = null, cal = null;
+
+/* ---------- helpers ---------- */
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+}
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 2200);
+}
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  const text = await r.text();
+  let body; try { body = JSON.parse(text); } catch { body = { error: text }; }
+  if (!r.ok) throw new Error(body.error || r.statusText);
+  return body;
+}
+function chanOptions(sel) {
+  const s = el("select");
+  s.append(el("option", { value: 0 }, "Off"));
+  for (let i = 1; i <= 16; i++) s.append(el("option", { value: i }, "CH" + i));
+  s.value = sel; return s;
+}
+function pct(v) { return Math.round(v * 100) + " %"; }
+
+/* same math as the firmware (controls.cpp) */
+function toUs(raw, c) {
+  const [mn, mid, mx] = c || CAL;
+  const v = raw >= mid ? (raw - mid) / (mx - mid) : -(mid - raw) / (mid - mn);
+  return 1500 + 500 * Math.max(-1, Math.min(1, v));
+}
+const chUs = (ch) => toUs(live.ch[ch - 1], cfg && cfg.cal[ch - 1]);
+function axisValue(a, us) {
+  if (!a.ch) return 0;
+  let v = (us - 1500) / 500;
+  if (a.inv) v = -v;
+  const m = Math.abs(v);
+  if (m <= a.dz) return 0;
+  const t = Math.min(1, Math.pow((m - a.dz) / (1 - a.dz), a.expo) * a.sens);
+  return Math.sign(v) * t;
+}
+function shape(a, x) { // x in [-1,1], ignores calibration & invert
+  const m = Math.abs(x); if (m <= a.dz) return 0;
+  return Math.sign(x) * Math.min(1, Math.pow((m - a.dz) / (1 - a.dz), a.expo) * a.sens);
+}
+function switchPos(us, positions) {
+  if (positions === 2) return us < 1500 ? 0 : 1;
+  return us < 1317 ? 0 : us > 1683 ? 2 : 1;
+}
+
+/* ---------- dirty state ---------- */
+function markDirty() {
+  const dirty = JSON.stringify(cfg) !== savedJson;
+  const s = $("dirtyState");
+  s.textContent = dirty ? "Unsaved changes" : "All changes saved";
+  s.classList.toggle("dirty", dirty);
+  renderChannelTags();
+}
+
+/* ---------- channels ---------- */
+const chanEls = [];
+function buildChannels() {
+  const box = $("channels");
+  for (let i = 0; i < 16; i++) {
+    const fill = el("div", { class: "fill" });
+    const lbl = el("div", { class: "lbl" }, "CH" + (i + 1));
+    const val = el("div", { class: "val" }, "–");
+    box.append(el("div", { class: "chan" }, lbl, el("div", { class: "track" }, el("div", { class: "mid" }), fill), val));
+    chanEls.push({ fill, lbl, val });
+  }
+}
+function renderChannelTags() {
+  if (!cfg) return;
+  const tags = Array.from({ length: 16 }, () => []);
+  for (const [key, title] of AXES) if (cfg[key].ch) tags[cfg[key].ch - 1].push(title);
+  cfg.switches.forEach((w, i) => { if (w.ch) tags[w.ch - 1].push(swName(w, i)); });
+  chanEls.forEach((c, i) => {
+    c.lbl.classList.toggle("conflict", tags[i].length > 1);
+    c.lbl.title = tags[i].join(" + ");
+    c.lbl.classList.toggle("used", tags[i].length > 0);
+  });
+  const clash = tags.findIndex((t) => t.length > 1);
+  buildLcd(tags);
+  $("conflict").textContent = clash >= 0 ? "CH" + (clash + 1) + " is assigned more than once: " + tags[clash].join(" and ") : "";
+}
+const lcdEls = [], GMODES = ["GIMBAL LOCK", "FPV", "FOLLOW", "TILT-LOCK"];
+function buildLcd(tags) {
+  const box = $("lcdLines"); box.textContent = ""; lcdEls.length = 0;
+  tags.forEach((t, i) => {
+    if (!t.length) return;
+    const fill = el("div", { class: "fill" }), val = el("u", {}, "----");
+    const parts = t.join(" + ").toUpperCase().replace("RECORDING", "RECORD").split(" + ");
+    const name = parts.length > 1 ? parts.slice(0, 2).map((x) => x.slice(0, 3)).join("+") : parts[0].slice(0, 8);
+    box.append(el("div", { class: "line" }, el("span", {}, ("CH" + (i + 1)).padEnd(5, "\u00a0") + name), el("div", { class: "track" }, el("div", { class: "mid" }), fill), val));
+    lcdEls.push({ i, fill, val });
+  });
+}
+function setBar(fill, v) {
+  fill.style.left = (v < 0 ? 50 + v * 50 : 50) + "%"; fill.style.width = Math.max(Math.abs(v) * 50, 1) + "%";
+}
+// Fast Sport needs the gimbal position, otherwise the controller uses the slower stick command.
+function sportSlow() {
+  if (live.spd !== 2 || live.fast !== 0 || !cfg || !cfg.fast || live.track === 1 || !live.gimbal) return "";
+  if (live.mode === 0) return "SPORT SLOW: GIMBAL LOCK";
+  return live.lim && live.lim[1] > live.lim[0] ? "SPORT SLOW: RECENTER OR RELEASE FOR 7 S" : "SPORT SLOW: MEASURE END POINTS";
+}
+function renderLcd() {
+  $("lcdMode").textContent = live.spd >= 0 ? SPEEDS[live.spd].toUpperCase() : "FULL";
+  $("lcdZoom").textContent = live.zoom ? live.zoom + "x" : "";
+  $("lcdMsg").textContent = !live.ok ? "NO SBUS SIGNAL" : !live.usb ? "RECEIVER NOT CONNECTED" : !live.armed ? "LOCKED: CENTER THE STICKS" : sportSlow();
+  for (const [id, name, v] of [["lcdRec", "REC", live.rec], ["lcdTrack", "TRACK", live.track]]) {
+    $(id).textContent = name + (v === 1 ? " ON" : v === 0 ? " OFF" : " --");
+    $(id).classList.toggle("on", v === 1);
+  }
+  $("lcdGimbal").textContent = GMODES[live.mode] || "MODE --";
+  $("lcdGimbal").classList.toggle("on", live.mode === 0);
+  for (const { i, fill, val } of lcdEls) {
+    const us = chUs(i + 1);
+    setBar(fill, (us - 1500) / 500); val.textContent = live.frames ? Math.round(us) : "----";
+  }
+}
+function renderLink() {
+  const rows = [
+    ["SDR 2 receiver", live.usb ? "connected" : "not connected"],
+    ["Gimbal", live.gimbal ? "reporting, pan " + live.yaw + "°, tilt " + live.pitch + "°" + (live.zoom ? ", zoom " + live.zoom + "×" : "") + (live.track >= 0 ? ", tracking " + (live.track ? "on" : "off") : "") + (live.rec >= 0 ? ", recording " + (live.rec ? "on" : "off") : "") + " (a few seconds late)" : "no report"],
+    ["Sticks", !live.ok ? "no SBUS signal" : live.armed ? "active" : "locked, center pan and tilt once"],
+    ["Speed mode", live.spd >= 0 ? SPEEDS[live.spd] : "full speed (no switch assigned)"],
+  ];
+  const kv = $("linkInfo"); kv.textContent = "";
+  for (const [k, v] of rows) kv.append(el("dt", {}, k), el("dd", {}, v));
+}
+function renderChannels() {
+  live.ch.forEach((raw, i) => {
+    const c = chanEls[i];
+    const us = toUs(raw, cfg && cfg.cal[i]), v = (us - 1500) / 500;
+    setBar(c.fill, v);
+    c.val.textContent = live.frames ? Math.round(us) : "–";
+  });
+}
+
+/* ---------- axes ---------- */
+const axisUi = {};
+function rangeRow(label, min, max, step, get, set, fmt) {
+  const input = el("input", { type: "range", min, max, step });
+  const out = el("output");
+  input.value = get();
+  out.textContent = fmt(get());
+  input.addEventListener("input", () => { set(parseFloat(input.value)); out.textContent = fmt(get()); markDirty(); drawCurves(); });
+  return { row: el("div", { class: "row" }, el("label", { class: "name" }, label), el("div", { class: "range grow" }, input, out)), input, out };
+}
+function buildAxes() {
+  const box = $("axes"); box.textContent = "";
+  for (const [key, title, badge] of AXES) {
+    const a = cfg[key];
+    const ch = chanOptions(a.ch);
+    const use = (c) => { a.ch = c; ch.value = c; detail.hidden = rev.hidden = !c; markDirty(); }; // "Off" needs no settings
+    ch.addEventListener("change", () => use(+ch.value));
+    const learnBtn = el("button", { class: "small", onclick: () => startLearn(title, use) }, "Auto");
+    const inv = el("input", { type: "checkbox" }); inv.checked = a.inv;
+    inv.addEventListener("change", () => { a.inv = inv.checked; markDirty(); });
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 200 120"); svg.setAttribute("class", "curve");
+    svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Stick curve " + title);
+    svg.innerHTML = '<line class="axis" x1="0" y1="60" x2="200" y2="60"/><line class="axis" x1="100" y1="0" x2="100" y2="120"/><path class="line"/><circle class="live" r="5" cx="100" cy="60"/>';
+    const outFill = el("div", { class: "fill" }), outVal = el("span", {}, "0 %");
+    const dz = rangeRow("Deadzone", 0.02, 0.3, 0.01, () => a.dz, (v) => (a.dz = v), pct);
+    const ex = rangeRow("Expo", 1, 4, 0.1, () => a.expo, (v) => (a.expo = v), (v) => v.toFixed(1));
+    const se = rangeRow("Sensitivity", 0.05, key === "zoom" ? 1 : 2.5, 0.05, () => a.sens, (v) => (a.sens = v), pct);
+    const rev = el("label", { class: "switch" }, inv, el("span", { class: "knob" }), el("span", {}, "Reverse"));
+    const detail = el("div", { class: "tune" },
+      el("div", {}, dz.row, ex.row, se.row),
+      el("div", { class: "view" }, svg,
+        el("div", { class: "out" }, el("div", { class: "track" }, el("div", { class: "mid" }), outFill), outVal)));
+    detail.hidden = rev.hidden = !a.ch;
+    box.append(el("div", { class: "sub-card" },
+      el("div", { class: "head" }, el("h3", { title: badge }, title), ch, learnBtn, rev),
+      detail));
+    axisUi[key] = { svg, outFill, outVal, ch, inv, dz, ex, se };
+  }
+  drawCurves();
+}
+function drawCurves() {
+  for (const [key] of AXES) {
+    const a = cfg[key], ui = axisUi[key]; if (!ui) continue;
+    let d = "";
+    for (let i = 0; i <= 100; i++) {
+      const x = -1 + i / 50, y = shape(a, x);
+      d += (i ? "L" : "M") + (100 + x * 95).toFixed(1) + " " + (60 - y * 52).toFixed(1);
+    }
+    ui.svg.querySelector(".line").setAttribute("d", d);
+  }
+}
+function renderAxesLive() {
+  for (const [key] of AXES) {
+    const a = cfg[key], ui = axisUi[key]; if (!ui) continue;
+    const us = a.ch ? chUs(a.ch) : 1500;
+    let x = (us - 1500) / 500; if (a.inv) x = -x;
+    const y = axisValue(a, us), real = key === "zoom" ? y : Math.max(-1, Math.min(1, y * (live.spd < 0 || (live.spd === 2 && cfg.fast) ? 1 : cfg.spd[live.spd] / 100) * (live.boost || 1)));
+    const dot = ui.svg.querySelector(".live");
+    dot.setAttribute("cx", (100 + x * 95).toFixed(1)); dot.setAttribute("cy", (60 - y * 52).toFixed(1));
+    setBar(ui.outFill, real);
+    ui.outVal.textContent = Math.round(real * 100) + " %";
+  }
+}
+
+/* ---------- switches ---------- */
+const swUi = [];
+function posLabels(n) { return n === 1 ? ["1st press", "2nd press"] : ["Pos 1", "Pos 2", "Pos 3"].slice(0, n); }
+/* keep the chosen actions when the type changes; a button starts with the "on" action */
+function setType(w, n) {
+  if (w.pos === n) return;
+  const used = [...new Set(w.act.filter((v) => v))];
+  if (n === 1) {
+    const on = [14, 12, 11];
+    used.sort((x, y) => on.includes(y) - on.includes(x));
+    w.act = [used[0] || 0, used[1] || 0, 0];
+  } else if (w.pos === 1) {
+    w.act = n === 2 ? [w.act[1], w.act[0], 0] : [w.act[1], 0, w.act[0]];
+  }
+  w.pos = n;
+}
+function buildSwitches() {
+  const box = $("switches"); box.textContent = ""; swUi.length = 0;
+  cfg.switches.forEach((w, i) => {
+    if (!w.ch && !w._show) return;
+    const ch = chanOptions(w.ch);
+    ch.addEventListener("change", () => { w.ch = +ch.value; markDirty(); });
+    const learnBtn = el("button", { class: "small", onclick: () => startLearn("Switch " + (i + 1), (c) => { w.ch = c; ch.value = c; markDirty(); }) }, "Auto");
+    const seg = el("div", { class: "seg", role: "group", "aria-label": "Type" });
+    for (const n of [2, 3, 1]) {
+      seg.append(el("button", { class: w.pos === n ? "on" : "", "aria-pressed": w.pos === n ? "true" : "false", onclick: () => { setType(w, n); markDirty(); buildSwitches(); } }, n === 1 ? "Toggle" : n + "-pos"));
+    }
+    const inds = [];
+    const rows = posLabels(w.pos).map((label, p) => {
+      const s = el("select", { "aria-label": "Switch " + (i + 1) + " " + label });
+      for (const [group, items] of ACTIONS) {
+        const opts = items.map(([v, t]) => el("option", { value: v }, t));
+        s.append(group ? el("optgroup", { label: group }, opts) : opts[0]);
+      }
+      s.value = w.act[p] || 0;
+      s.addEventListener("change", () => { w.act[p] = +s.value; markDirty(); });
+      const ind = el("span", { class: "ind" }); inds.push(ind);
+      return el("div", { class: "pos" }, ind, el("span", { class: "pl" }, label), s);
+    });
+    const remove = el("button", { class: "small danger", "aria-label": "Remove " + swName(w, i), title: "Remove", onclick: () => { cfg.switches[i] = { ch: 0, pos: 3, act: [0, 0, 0] }; markDirty(); buildSwitches(); } }, "✕");
+    box.append(el("div", { class: "sub-card" },
+      el("div", { class: "head" }, el("h3", {}, w.act.some((v) => v) ? swName(w, i) : "New switch"), ch, learnBtn, remove),
+      seg,
+      rows));
+    swUi.push({ w, inds, i });
+  });
+  $("addSw").disabled = cfg.switches.every((w) => w.ch || w._show);
+}
+function renderSwitchesLive() {
+  const saved = savedJson ? JSON.parse(savedJson).switches : [];
+  for (const { w, inds, i } of swUi) {
+    // A button shows which of its two actions is active; unknown until it is saved.
+    const p = !w.ch ? -1 : w.pos !== 1 ? switchPos(chUs(w.ch), w.pos) : saved[i].pos === 1 && live.tog && live.tog[i] ? 0 : 1;
+    inds.forEach((d, k) => d.classList.toggle("on", k === p));
+  }
+}
+
+/* ---------- learn (assign by moving) ---------- */
+function startLearn(what, done) {
+  learn = { base: live.ch.slice(), done, what };
+  $("learnTitle").textContent = "Assign " + what;
+  $("learnText").textContent = "Move the stick or switch for " + what + " fully back and forth now.";
+  $("learnBig").textContent = "Waiting for movement …";
+  $("learnModal").classList.add("open");
+}
+function checkLearn() {
+  if (!learn) return;
+  let best = -1, bestD = 0;
+  live.ch.forEach((v, i) => { const d = Math.abs(v - learn.base[i]); if (d > bestD) { bestD = d; best = i; } });
+  if (bestD > 250) {
+    const c = best + 1, l = learn; learn = null;
+    $("learnBig").textContent = "CH" + c;
+    l.done(c);
+    renderChannelTags();
+    setTimeout(() => $("learnModal").classList.remove("open"), 700);
+    toast(l.what + " → CH" + c);
+  }
+}
+$("learnCancel").onclick = () => { learn = null; $("learnModal").classList.remove("open"); };
+
+/* ---------- calibration (all channels that are moved) ---------- */
+const CAL_TRAVEL = 400; // raw units; less movement than this is ignored
+$("calBtn").onclick = () => {
+  if (!cfg) return;
+  if (!live.ok) { toast("No SBUS signal"); return; }
+  cal = { step: 1, min: live.ch.slice(), max: live.ch.slice() };
+  $("calText").textContent = "Move every stick, switch and button you want to calibrate to all its end positions, a few times. Then tap Next.";
+  $("calNext").textContent = "Next";
+  $("calModal").classList.add("open");
+};
+$("calReset").onclick = () => {
+  if (!cfg) return;
+  cfg.cal = cfg.cal.map(() => CAL.slice());
+  markDirty(); toast("Calibration reset. Save to apply.");
+};
+const calMoved = () => cal.min.map((v, i) => i).filter((i) => cal.max[i] - cal.min[i] >= CAL_TRAVEL);
+function renderCal() {
+  if (!cal) return;
+  if (live.ok) live.ch.forEach((v, i) => { cal.min[i] = Math.min(cal.min[i], v); cal.max[i] = Math.max(cal.max[i], v); });
+  const box = $("calVals"); box.textContent = "";
+  const us = (v) => Math.round(1000 + (v - CAL[0]) / (CAL[2] - CAL[0]) * 1000);
+  for (const i of calMoved()) box.append(el("dt", {}, "CH" + (i + 1)), el("dd", {}, us(cal.min[i]) + " … " + us(live.ch[i]) + " … " + us(cal.max[i]) + " µs"));
+}
+$("calNext").onclick = () => {
+  if (!live.ok) { toast("No SBUS signal"); return; }
+  const moved = calMoved();
+  if (!moved.length) { toast("No movement detected yet"); return; }
+  if (cal.step === 1) {
+    cal.step = 2;
+    $("calText").textContent = "Release all sticks so that they rest in the center. Switches can stay where they are. Then tap Done.";
+    $("calNext").textContent = "Done";
+    return;
+  }
+  for (const i of moved) {
+    const mn = cal.min[i], mx = cal.max[i], at = (live.ch[i] - mn) / (mx - mn);
+    // A switch or throttle does not rest in the center: use the middle of its travel.
+    cfg.cal[i] = [mn, at > 0.3 && at < 0.7 ? live.ch[i] : Math.round((mn + mx) / 2), mx];
+  }
+  cal = null; $("calModal").classList.remove("open");
+  markDirty();
+  toast("Calibrated " + moved.map((i) => "CH" + (i + 1)).join(", ") + ". Save to apply.");
+};
+$("calCancel").onclick = () => { cal = null; $("calModal").classList.remove("open"); };
+
+/* ---------- simple fields ---------- */
+function buildSpeeds() {
+  $("speeds").textContent = "";
+  SPEEDS.forEach((name, i) => $("speeds").append(i === 2 && cfg.fast
+    ? rangeRow(name, 60, 360, 10, () => cfg.fdps, (v) => (cfg.fdps = v), (v) => v + " °/s").row
+    : rangeRow(name, 5, 100, 5, () => cfg.spd[i], (v) => (cfg.spd[i] = v), (v) => v + " %").row));
+  $("speeds").append(rangeRow("Boost at 3×", 1, 3, 0.1, () => cfg.tele / 100, (v) => (cfg.tele = Math.round(v * 100)), (v) => (v === 1 ? "Off" : v.toFixed(1) + "×")).row);
+  $("fastRow").hidden = $("angRow").hidden = !cfg.fast;
+}
+function bindFields() {
+  const ramp = $("ramp"), rampOut = $("rampOut");
+  const rampFmt = (v) => (v === 0 ? "Off" : v.toFixed(2) + " s");
+  ramp.value = cfg.ramp; rampOut.textContent = rampFmt(cfg.ramp);
+  ramp.oninput = () => { cfg.ramp = parseFloat(ramp.value); rampOut.textContent = rampFmt(cfg.ramp); markDirty(); };
+  $("hz").value = cfg.hz || 50;
+  $("hz").onchange = () => { cfg.hz = +$("hz").value; markDirty(); };
+  buildSpeeds();
+  $("fastRow").textContent = "";
+  $("fastRow").append(rangeRow("Soft start/stop", 0, 1, 0.1, () => cfg.soft, (v) => (cfg.soft = v), (v) => (v === 0 ? "Off" : v.toFixed(1) + " s")).row);
+  $("led").checked = !!cfg.led;
+  $("led").onchange = () => { cfg.led = $("led").checked; markDirty(); };
+  $("fast").checked = cfg.fast;
+  $("ang").checked = !!cfg.ang;
+  $("ang").onchange = () => { cfg.ang = $("ang").checked; markDirty(); };
+  $("fast").onchange = () => { cfg.fast = $("fast").checked; buildSpeeds(); markDirty(); };
+  for (const id of ["apSsid", "apPass"]) {
+    $(id).value = cfg[id] || "";
+    $(id).oninput = () => { cfg[id] = $(id).value; markDirty(); };
+  }
+}
+function renderAll() {
+  buildAxes(); buildSwitches(); bindFields(); markDirty();
+}
+
+/* ---------- load / save ---------- */
+function normalise(c) {
+  if (!Array.isArray(c.cal) || c.cal.length !== 16) {
+    c.cal = Array.from({ length: 16 }, () => CAL.slice());
+    for (const [k] of AXES) { // files from before 2.5.0 kept it per stick
+      const a = c[k];
+      if (a && a.ch && a.min < a.mid && a.mid < a.max) c.cal[a.ch - 1] = [a.min, a.mid, a.max];
+    }
+  }
+  if (!Array.isArray(c.spd) || c.spd.length !== 3) c.spd = [30, 60, 100];
+  if (!c.tele) c.tele = 200;
+  if (c.fast === undefined) c.fast = true;
+  c.ang = !!c.ang;
+  if (!c.fdps) c.fdps = 90;
+  if (c.soft === undefined) c.soft = 0.3;
+  delete c.lim; // measured and kept by the controller
+  if (!c.zoom) c.zoom = { ch: 0, inv: false, dz: 0.15, expo: 1, sens: 0.5 };
+  while (c.switches.length < MAX_SW) c.switches.push({ ch: 0, pos: 3, act: [0, 0, 0] });
+  c.switches.forEach((w) => { while (w.act.length < 3) w.act.push(0); });
+  return c;
+}
+function cleanCopy() {
+  return JSON.stringify(cfg, (k, v) => (k === "_show" ? undefined : v));
+}
+async function load() {
+  cfg = normalise(await api("/api/settings"));
+  savedJson = JSON.stringify(cfg);
+  renderAll();
+  loadInfo();
+}
+async function loadInfo() {
+  try {
+    const info = await api("/api/info");
+    $("fw").textContent = "Firmware " + info.fw;
+  } catch (e) { /* offline banner handles it */ }
+}
+async function save() {
+  if (cfg.apPass && cfg.apPass.length < 8) { toast("The Wi-Fi password needs at least 8 characters"); return false; }
+  try {
+    await api("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: cleanCopy() });
+    cfg.switches.forEach((w) => delete w._show);
+    savedJson = JSON.stringify(cfg); markDirty(); buildSwitches();
+    toast("Saved");
+    return true;
+  } catch (e) { toast("Error: " + e.message); return false; }
+}
+$("save").onclick = save;
+$("exit").onclick = async () => {
+  const dirty = JSON.stringify(cfg) !== savedJson;
+  if (dirty && !confirm("Save changes and turn off Wi-Fi?")) return;
+  if (dirty && !(await save())) return;
+  try { await api("/api/exit", { method: "POST" }); } catch (e) {}
+  document.body.innerHTML = '<main><section class="card"><h2>Wi-Fi is off</h2><p class="hint">The controls keep working. Press the BOOT button to turn Wi-Fi on again.</p></section></main>';
+};
+$("addSw").onclick = () => {
+  const w = cfg.switches.find((s) => !s.ch && !s._show);
+  if (w) { w._show = true; buildSwitches(); }
+};
+$("defaults").onclick = async () => {
+  if (!confirm("Reset all settings to factory defaults?")) return;
+  try { await api("/api/defaults", { method: "POST" }); await load(); toast("Reset done"); } catch (e) { toast("Error: " + e.message); }
+};
+$("export").onclick = () => {
+  const blob = new Blob([JSON.stringify(JSON.parse(cleanCopy()), null, 2)], { type: "application/json" });
+  const a = el("a", { href: URL.createObjectURL(blob), download: "osmo-rc-settings.json" });
+  document.body.append(a); a.click(); a.remove();
+};
+$("importBtn").onclick = () => $("importFile").click();
+$("importFile").onchange = async () => {
+  const f = $("importFile").files[0]; if (!f) return;
+  try {
+    const c = JSON.parse(await f.text());
+    if (!c.pan || !c.tilt || !Array.isArray(c.switches)) throw new Error("not an Osmo4P-SDR2 RC Bridge settings file");
+    cfg = normalise(c); renderAll(); toast("Imported. Save to apply.");
+  } catch (e) { toast("Import failed: " + e.message); }
+  $("importFile").value = "";
+};
+$("fwBtn").onclick = () => $("fwFile").click();
+$("fwFile").onchange = () => {
+  const f = $("fwFile").files[0]; if (!f) return;
+  if (!confirm("Install firmware " + f.name + "? The controller restarts afterwards.")) { $("fwFile").value = ""; return; }
+  const prog = $("fwProg"); prog.style.display = "block";
+  const bar = prog.firstElementChild; bar.style.width = "0";
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", "/api/update");
+  xhr.upload.onprogress = (e) => { if (e.lengthComputable) bar.style.width = (e.loaded / e.total * 100) + "%"; };
+  xhr.onload = () => {
+    if (xhr.status === 200) { toast("Update installed, restarting"); bar.style.width = "100%"; }
+    else toast("Update failed: " + xhr.responseText);
+  };
+  xhr.onerror = () => toast("Update failed");
+  const fd = new FormData(); fd.append("firmware", f, f.name); xhr.send(fd);
+  $("fwFile").value = "";
+};
+window.addEventListener("beforeunload", (e) => { if (cfg && JSON.stringify(cfg) !== savedJson) { e.preventDefault(); e.returnValue = ""; } });
+
+let measuring = false;
+function renderEnds() {
+  const l = live.lim, has = l && l[1] > l[0];
+  $("endsBtn").disabled = !!live.ends;
+  $("endsText").textContent = live.ends ? "Measuring …" : has ? "Pan " + l[0] + "° to " + l[1] + "°, tilt " + l[2] + "° to " + l[3] + "°" : "Not measured yet";
+  if (measuring && !live.ends) toast(has ? "Measurement ended. Details are on the diagnostics page." : "Not measured. See the diagnostics page.");
+  measuring = !!live.ends;
+}
+$("endsBtn").onclick = async () => {
+  if (!live.usb || !live.gimbal) { toast("The gimbal is not reporting yet"); return; }
+  if (live.mode === 0) { toast("The camera reports Gimbal Lock. Measure in Follow"); return; }
+  try { await fetch("/move?d=13&js=1"); toast("Moving a stick stops the measurement"); } catch (e) { toast("No connection to the controller"); }
+};
+
+/* ---------- live loop ---------- */
+async function poll() {
+  try {
+    live = await api("/api/live");
+    $("offline").classList.remove("show");
+    const dot = $("sbusDot"), txt = $("sbusText");
+    dot.className = "dot " + (live.ok ? "ok" : live.frames ? "warn" : "bad");
+    txt.textContent = live.ok ? "SBUS ok" : live.fs ? "Failsafe" : live.frames ? "SBUS unstable" : "No SBUS";
+    renderChannels(); renderLink(); renderLcd(); renderEnds();
+    if (cfg) { renderAxesLive(); renderSwitchesLive(); checkLearn(); renderCal(); }
+  } catch (e) {
+    $("offline").classList.add("show");
+    $("sbusDot").className = "dot bad"; $("sbusText").textContent = "Offline";
+  }
+  setTimeout(poll, 100);
+}
+
+buildChannels();
+load().catch(() => $("offline").classList.add("show"));
+poll();
+</script>
+</body>
+</html>
